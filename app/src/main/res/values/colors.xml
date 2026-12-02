@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rajyaz_gold">#C58A32</color>
+    <color name="rajyaz_gold_light">#E8B45A</color>
+    <color name="rajyaz_gold_dark">#9A6B1F</color>
+    <color name="rajyaz_navy">#111827</color>
+    <color name="rajyaz_navy_light">#1F2937</color>
+    <color name="rajyaz_ivory">#F7F4ED</color>
+    <color name="rajyaz_white">#FFFFFF</color>
+    <color name="rajyaz_charcoal">#252525</color>
+    <color name="rajyaz_champagne">#D9D1C2</color>
+    <color name="rajyaz_teal">#0E7C7B</color>
+</resources>
