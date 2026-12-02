@@ -33,10 +33,10 @@ fun CategoryScreen(
     categoryKey: String,
     viewModel: AppViewModel,
     onBack: () -> Unit,
-    onProductClick: (String) -> Unit
+    onServiceClick: (String) -> Unit
 ) {
     val category = DemoData.categories.firstOrNull { it.key == categoryKey }
-    val products = viewModel.allProducts().filter { it.categoryKey == categoryKey }
+    val services = viewModel.allServices().filter { it.categoryKey == categoryKey }
 
     Column(modifier = Modifier.fillMaxSize().background(RajyazIvory)) {
         Row(
@@ -56,7 +56,7 @@ fun CategoryScreen(
                 color = RajyazWhite
             )
         }
-        if (products.isEmpty()) {
+        if (services.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -64,8 +64,8 @@ fun CategoryScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(text = "No products in this category yet.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
-                Text(text = "Be the first to list a product here!", fontSize = 13.sp, color = RajyazNavy)
+                Text(text = "No services in this category yet.", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
+                Text(text = "Be the first to offer a service here!", fontSize = 13.sp, color = RajyazNavy)
             }
         } else {
             LazyVerticalGrid(
@@ -75,8 +75,8 @@ fun CategoryScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(products) { product ->
-                    ProductCard(product = product, onClick = { onProductClick(product.id) })
+                items(services) { service ->
+                    ServiceCard(service = service, onClick = { onServiceClick(service.id) })
                 }
             }
         }

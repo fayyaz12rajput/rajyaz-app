@@ -50,13 +50,15 @@ import coil.compose.AsyncImage
 import com.rajyaz.marketplace.AppViewModel
 import com.rajyaz.marketplace.data.DemoData
 import com.rajyaz.marketplace.data.Order
+import com.rajyaz.marketplace.data.RAAST_ID_NAME
+import com.rajyaz.marketplace.data.RAAST_ID_NUMBER
 import com.rajyaz.marketplace.ui.theme.RajyazGold
 import com.rajyaz.marketplace.ui.theme.RajyazIvory
 import com.rajyaz.marketplace.ui.theme.RajyazNavy
 import com.rajyaz.marketplace.ui.theme.RajyazWhite
 import java.util.UUID
 
-val PAYMENT_METHODS = listOf("EasyPaisa", "JazzCash", "Bank Transfer", "Debit / Credit Card")
+val PAYMENT_METHODS = listOf("EasyPaisa", "JazzCash")
 
 @Composable
 fun CartScreen(
@@ -102,7 +104,7 @@ fun CartScreen(
             ) {
                 Text(text = "Your cart is empty.", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
                 Text(
-                    text = "Browse the marketplace and add products you like.",
+                    text = "Browse the marketplace and add services you like.",
                     fontSize = 14.sp, color = Color(0xFF6B7280),
                     modifier = Modifier.padding(top = 8.dp)
                 )
@@ -138,7 +140,7 @@ fun CartScreen(
                             Text(text = formatPrice(item.price), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = RajyazGold)
                             Text(text = "Quantity: ${item.quantity}", fontSize = 12.sp, color = Color(0xFF6B7280))
                         }
-                        IconButton(onClick = { viewModel.removeFromCart(item.productId) }) {
+                        IconButton(onClick = { viewModel.removeFromCart(item.serviceId) }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Remove", tint = Color(0xFFB3261E))
                         }
                     }
@@ -171,6 +173,27 @@ fun CartScreen(
                     Text("Proceed to Checkout", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
                 }
             } else {
+                // Where the buyer must pay: the platform's Raast ID only.
+                // Money goes to RAJYAZ (Fayyaz) first and is held until the
+                // admin approves the order. It never goes to the seller here.
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = RajyazNavy),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(text = "Pay to RAJYAZ via Raast ID", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RajyazGold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(text = "Raast ID Number: $RAAST_ID_NUMBER", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+                        Text(text = "Name: $RAAST_ID_NAME", fontSize = 14.sp, color = Color(0xFFD1D5DB))
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Send your payment to this Raast ID using EasyPaisa or JazzCash, then upload the payment screenshot below as proof. Your payment is held safely by RAJYAZ until the admin approves your order — the seller is paid only after approval.",
+                            fontSize = 13.sp,
+                            color = Color(0xFFD1D5DB)
+                        )
+                    }
+                }
                 Text(text = "Payment Method", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
                 PAYMENT_METHODS.forEach { method ->
                     Row(
@@ -226,14 +249,14 @@ fun CartScreen(
                         }
                         placing = true
                         cart.forEach { item ->
-                            val product = viewModel.productById(item.productId)
-                            val seller = product?.let { DemoData.sellerById(it.sellerId) }
+                            val service = viewModel.serviceById(item.serviceId)
+                            val seller = service?.let { DemoData.sellerById(it.sellerId) }
                             viewModel.placeOrder(
                                 Order(
                                     id = UUID.randomUUID().toString(),
-                                    productId = item.productId,
-                                    productTitle = item.title,
-                                    productImage = item.imageUrl,
+                                    serviceId = item.serviceId,
+                                    serviceTitle = item.title,
+                                    serviceImage = item.imageUrl,
                                     price = item.price,
                                     quantity = item.quantity,
                                     buyerId = user!!.id,

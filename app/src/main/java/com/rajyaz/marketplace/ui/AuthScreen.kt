@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -52,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class AuthField { NAME, EMAIL, PHONE, WHATSAPP, PASSWORD, CONFIRM, NONE }
+enum class AuthField { NAME, EMAIL, PHONE, WHATSAPP, PASSWORD, CONFIRM, WALLET, NONE }
 
 fun boatMessage(field: AuthField, isSignUp: Boolean): String = when (field) {
     AuthField.NAME -> "Hi! I am Boaty, your guide. Please type your full name here."
@@ -61,6 +63,7 @@ fun boatMessage(field: AuthField, isSignUp: Boolean): String = when (field) {
     AuthField.WHATSAPP -> "Enter your WhatsApp number here so sellers can reach you."
     AuthField.PASSWORD -> if (isSignUp) "Choose a strong password and type it here." else "Type your password here."
     AuthField.CONFIRM -> "Type the same password again here to confirm it."
+    AuthField.WALLET -> "Sellers only: enter your EasyPaisa or JazzCash account number here. RAJYAZ will send your earnings to this wallet after the admin approves an order."
     AuthField.NONE -> if (isSignUp) "Welcome to RAJYAZ! Fill in the form to create your account."
     else "Welcome back to RAJYAZ! Log in with your Gmail and password."
 }
@@ -74,6 +77,11 @@ fun AuthScreen(viewModel: AppViewModel, onAuthSuccess: () -> Unit) {
     var whatsapp by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    // Role chosen at sign up: BUYER books services, SELLER offers services.
+    // Admin is never a choice here — it is decided only by the admin email.
+    var role by remember { mutableStateOf("BUYER") }
+    var walletMethod by remember { mutableStateOf("EasyPaisa") }
+    var walletNumber by remember { mutableStateOf("") }
     var focusedField by remember { mutableStateOf(AuthField.NONE) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -89,11 +97,20 @@ fun AuthScreen(viewModel: AppViewModel, onAuthSuccess: () -> Unit) {
             if (name.isBlank()) { error = "Please enter your full name."; return }
             if (password.length < 6) { error = "Password must be at least 6 characters long."; return }
             if (password != confirm) { error = "Passwords do not match. Please type the same password twice."; return }
+            if (role == "SELLER") {
+                if (walletNumber.isBlank()) { error = "Please enter your EasyPaisa / JazzCash wallet number."; return }
+                if (walletNumber.filter { it.isDigit() }.length < 10) { error = "Please enter a valid wallet number."; return }
+            }
         }
         loading = true
         scope.launch(Dispatchers.IO) {
             val result = if (isSignUp) {
-                SupabaseAuth.signUp(name.trim(), email.trim(), phone.trim(), whatsapp.trim(), password)
+                SupabaseAuth.signUp(
+                    name.trim(), email.trim(), phone.trim(), whatsapp.trim(), password,
+                    role = role,
+                    walletMethod = if (role == "SELLER") walletMethod else "",
+                    walletNumber = if (role == "SELLER") walletNumber.trim() else ""
+                )
             } else {
                 SupabaseAuth.signIn(email.trim(), password)
             }
@@ -148,7 +165,7 @@ fun AuthScreen(viewModel: AppViewModel, onAuthSuccess: () -> Unit) {
                 letterSpacing = 4.sp
             )
             Text(
-                text = "Your Trusted Online Marketplace",
+                text = "Your Trusted Services Marketplace",
                 fontSize = 14.sp,
                 color = RajyazIvory
             )
@@ -175,11 +192,48 @@ fun AuthScreen(viewModel: AppViewModel, onAuthSuccess: () -> Unit) {
                         color = RajyazNavy
                     )
                     Text(
-                        text = if (isSignUp) "Sign up to buy and sell on RAJYAZ"
-                        else "Log in to continue shopping",
+                        text = if (isSignUp) "Sign up to book or offer services on RAJYAZ"
+                        else "Log in to continue",
                         fontSize = 13.sp,
                         color = Color(0xFF6B7280)
                     )
+
+                    if (isSignUp) {
+                        Text(
+                            text = "I want to:",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = RajyazNavy
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { role = "BUYER" },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = if (role == "BUYER") ButtonDefaults.outlinedButtonColors(
+                                    containerColor = RajyazGold, contentColor = RajyazWhite
+                                ) else ButtonDefaults.outlinedButtonColors(contentColor = RajyazNavy),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Buy Services", fontWeight = FontWeight.Bold) }
+                            OutlinedButton(
+                                onClick = { role = "SELLER" },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = if (role == "SELLER") ButtonDefaults.outlinedButtonColors(
+                                    containerColor = RajyazGold, contentColor = RajyazWhite
+                                ) else ButtonDefaults.outlinedButtonColors(contentColor = RajyazNavy),
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Sell Services", fontWeight = FontWeight.Bold) }
+                        }
+                        if (role == "SELLER") {
+                            Text(
+                                text = "Sellers offer services and get paid by RAJYAZ after the admin approves an order.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF6B7280)
+                            )
+                        }
+                    }
 
                     if (isSignUp) {
                         OutlinedTextField(
@@ -223,6 +277,45 @@ fun AuthScreen(viewModel: AppViewModel, onAuthSuccess: () -> Unit) {
                                 .fillMaxWidth()
                                 .onFocusChanged { if (it.isFocused) focusedField = AuthField.WHATSAPP }
                         )
+                        if (role == "SELLER") {
+                            Text(
+                                text = "Your Payment Wallet (required for sellers)",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = RajyazNavy
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf("EasyPaisa", "JazzCash").forEach { method ->
+                                    OutlinedButton(
+                                        onClick = { walletMethod = method },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = if (walletMethod == method) ButtonDefaults.outlinedButtonColors(
+                                            containerColor = RajyazGold, contentColor = RajyazWhite
+                                        ) else ButtonDefaults.outlinedButtonColors(contentColor = RajyazNavy),
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(method, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = walletNumber, onValueChange = { walletNumber = it },
+                                label = { Text("Wallet Account Number") },
+                                placeholder = { Text("03XX XXXXXXX") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                colors = fieldColors,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .onFocusChanged { if (it.isFocused) focusedField = AuthField.WALLET }
+                            )
+                            Text(
+                                text = "RAJYAZ will send your earnings to this $walletMethod wallet after the admin approves an order.",
+                                fontSize = 12.sp,
+                                color = Color(0xFF6B7280)
+                            )
+                        }
                     }
                     OutlinedTextField(
                         value = password, onValueChange = { password = it },

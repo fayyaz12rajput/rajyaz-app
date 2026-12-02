@@ -3,21 +3,23 @@ package com.rajyaz.marketplace
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.rajyaz.marketplace.data.ADMIN_EMAIL
 import com.rajyaz.marketplace.data.CartItem
 import com.rajyaz.marketplace.data.ChatMessage
 import com.rajyaz.marketplace.data.ChatThread
 import com.rajyaz.marketplace.data.DemoData
 import com.rajyaz.marketplace.data.LocalStore
 import com.rajyaz.marketplace.data.Order
-import com.rajyaz.marketplace.data.Product
+import com.rajyaz.marketplace.data.Service
 import com.rajyaz.marketplace.data.UserProfile
+import com.rajyaz.marketplace.data.isAdminEmail
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+enum class UserRole { ADMIN, SELLER, BUYER }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val store = LocalStore(application.applicationContext)
@@ -31,13 +33,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _orders = MutableStateFlow<List<Order>>(emptyList())
     val orders: StateFlow<List<Order>> = _orders.asStateFlow()
 
-    private val _listings = MutableStateFlow<List<Product>>(emptyList())
-    val listings: StateFlow<List<Product>> = _listings.asStateFlow()
+    private val _listings = MutableStateFlow<List<Service>>(emptyList())
+    val listings: StateFlow<List<Service>> = _listings.asStateFlow()
 
     private val _threads = MutableStateFlow<List<ChatThread>>(emptyList())
     val threads: StateFlow<List<ChatThread>> = _threads.asStateFlow()
 
-    val isAdmin: Boolean get() = _user.value?.email?.equals(ADMIN_EMAIL, ignoreCase = true) == true
+    // Admin is decided ONLY by the Supabase Auth email of the signed-in user.
+    // No role stored at sign up, no in-app toggle and no other email can
+    // ever make a user an admin.
+    val isAdmin: Boolean get() = isAdminEmail(_user.value?.email)
+
+    val userRole: UserRole
+        get() = when {
+            isAdmin -> UserRole.ADMIN
+            _user.value?.role?.equals("SELLER", ignoreCase = true) == true -> UserRole.SELLER
+            else -> UserRole.BUYER
+        }
+
+    // A seller only manages their own services; a buyer only buys.
+    val isSeller: Boolean get() = userRole == UserRole.SELLER
 
     init {
         viewModelScope.launch {
@@ -57,22 +72,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun allProducts(): List<Product> = DemoData.products + _listings.value
+    fun allServices(): List<Service> = DemoData.services + _listings.value
 
-    fun productById(id: String): Product? = allProducts().firstOrNull { it.id == id }
+    fun serviceById(id: String): Service? = allServices().firstOrNull { it.id == id }
 
-    fun addToCart(product: Product) {
+    fun myServices(): List<Service> {
+        val me = _user.value ?: return emptyList()
+        return _listings.value.filter { it.sellerId == me.id }
+    }
+
+    fun addToCart(service: Service) {
         _cart.update { current ->
-            val existing = current.firstOrNull { it.productId == product.id }
+            val existing = current.firstOrNull { it.serviceId == service.id }
             val updated = if (existing != null) {
-                current.map { if (it.productId == product.id) it.copy(quantity = it.quantity + 1) else it }
+                current.map { if (it.serviceId == service.id) it.copy(quantity = it.quantity + 1) else it }
             } else {
                 current + CartItem(
-                    productId = product.id,
-                    title = product.title,
-                    price = product.price,
-                    imageUrl = product.imageUrls.firstOrNull() ?: "",
-                    sellerId = product.sellerId,
+                    serviceId = service.id,
+                    title = service.title,
+                    price = service.price,
+                    imageUrl = service.imageUrls.firstOrNull() ?: "",
+                    sellerId = service.sellerId,
                     quantity = 1
                 )
             }
@@ -81,9 +101,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun removeFromCart(productId: String) {
+    fun removeFromCart(serviceId: String) {
         _cart.update { current ->
-            val updated = current.filterNot { it.productId == productId }
+            val updated = current.filterNot { it.serviceId == serviceId }
             viewModelScope.launch { store.saveCart(updated) }
             updated
         }
@@ -102,6 +122,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Payment/order approval lives ONLY in the Admin Panel. This function is
+    // called from the Admin Panel screen only — never from buyer or seller
+    // screens.
     fun updateOrderStatus(orderId: String, status: String) {
         _orders.update { current ->
             val updated = current.map { if (it.id == orderId) it.copy(status = status) else it }
@@ -110,9 +133,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun addListing(product: Product) {
+    fun addListing(service: Service) {
         _listings.update { current ->
-            val updated = listOf(product) + current
+            val updated = listOf(service) + current
             viewModelScope.launch { store.saveListings(updated) }
             updated
         }
@@ -128,14 +151,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun getOrCreateThread(product: Product, me: UserProfile): ChatThread {
-        val seller = DemoData.sellerById(product.sellerId)
-        val existing = _threads.value.firstOrNull { it.productId == product.id }
+    fun getOrCreateThread(service: Service, me: UserProfile): ChatThread {
+        val seller = DemoData.sellerById(service.sellerId)
+        val existing = _threads.value.firstOrNull { it.serviceId == service.id }
         if (existing != null) return existing
         val thread = ChatThread(
-            id = "thread-${product.id}-${me.id}",
-            productId = product.id,
-            productTitle = product.title,
+            id = "thread-${service.id}-${me.id}",
+            serviceId = service.id,
+            serviceTitle = service.title,
             otherPartyId = seller.id,
             otherPartyName = seller.name,
             messages = listOf(
@@ -143,7 +166,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     id = UUID.randomUUID().toString(),
                     senderId = seller.id,
                     senderName = seller.name,
-                    text = "Hello! Thanks for your interest in \"${product.title}\". Feel free to ask anything or make a price offer.",
+                    text = "Hello! Thanks for your interest in \"${service.title}\". Feel free to ask anything or make a price offer.",
                     timestamp = System.currentTimeMillis()
                 )
             )

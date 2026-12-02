@@ -42,7 +42,10 @@ object SupabaseAuth {
                 email = email,
                 name = meta?.get("full_name")?.jsonPrimitive?.content ?: "",
                 phone = meta?.get("phone")?.jsonPrimitive?.content ?: "",
-                whatsapp = meta?.get("whatsapp")?.jsonPrimitive?.content ?: ""
+                whatsapp = meta?.get("whatsapp")?.jsonPrimitive?.content ?: "",
+                role = meta?.get("role")?.jsonPrimitive?.content?.uppercase() ?: "BUYER",
+                walletMethod = meta?.get("wallet_method")?.jsonPrimitive?.content ?: "",
+                walletNumber = meta?.get("wallet_number")?.jsonPrimitive?.content ?: ""
             )
         } catch (e: Exception) {
             null
@@ -72,10 +75,20 @@ object SupabaseAuth {
         }
     }
 
-    fun signUp(name: String, email: String, phone: String, whatsapp: String, password: String): AuthResult {
+    fun signUp(
+        name: String,
+        email: String,
+        phone: String,
+        whatsapp: String,
+        password: String,
+        role: String = "BUYER",
+        walletMethod: String = "",
+        walletNumber: String = ""
+    ): AuthResult {
         val payload = """
             {"email":"${email.trim()}","password":"$password",
-             "data":{"full_name":"${name.replace("\"", "")}","phone":"$phone","whatsapp":"$whatsapp"}}
+             "data":{"full_name":"${name.replace("\"", "")}","phone":"$phone","whatsapp":"$whatsapp",
+             "role":"$role","wallet_method":"$walletMethod","wallet_number":"$walletNumber"}}
         """.trimIndent()
         val request = baseRequest("/auth/v1/signup")
             .post(payload.toRequestBody(jsonMedia))

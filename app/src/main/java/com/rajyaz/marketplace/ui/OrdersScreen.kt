@@ -1,7 +1,6 @@
 package com.rajyaz.marketplace.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,24 +15,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,8 +46,11 @@ fun statusColor(status: String): Color = when (status) {
     else -> RajyazGold
 }
 
+// Read-only order card. There is deliberately NO approve/reject control here:
+// payment and order approval happen only in the Admin Panel, which only the
+// admin email can open.
 @Composable
-fun OrderCard(order: Order, isAdmin: Boolean, onAccept: (() -> Unit)? = null, onReject: (() -> Unit)? = null) {
+fun OrderCard(order: Order, isSellerView: Boolean) {
     Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = RajyazWhite),
@@ -67,8 +59,8 @@ fun OrderCard(order: Order, isAdmin: Boolean, onAccept: (() -> Unit)? = null, on
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
-                    model = order.productImage,
-                    contentDescription = order.productTitle,
+                    model = order.serviceImage,
+                    contentDescription = order.serviceTitle,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(64.dp)
@@ -76,7 +68,7 @@ fun OrderCard(order: Order, isAdmin: Boolean, onAccept: (() -> Unit)? = null, on
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = order.productTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
+                    Text(text = order.serviceTitle, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
                     Text(text = formatPrice(order.price * order.quantity), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = RajyazGold)
                     Text(text = "Quantity: ${order.quantity}  •  ${order.paymentMethod}", fontSize = 12.sp, color = Color(0xFF6B7280))
                 }
@@ -108,47 +100,24 @@ fun OrderCard(order: Order, isAdmin: Boolean, onAccept: (() -> Unit)? = null, on
                         .clip(RoundedCornerShape(10.dp))
                 )
             }
-            if (isAdmin && order.status == "PENDING") {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { onAccept?.invoke() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, tint = RajyazWhite)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Accept", color = RajyazWhite, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (isSellerView) {
+                    when (order.status) {
+                        "PENDING" -> "Payment is held by RAJYAZ. The admin is reviewing this order."
+                        "ACCEPTED" -> "This order has been accepted by the admin. Please contact the buyer to deliver the service."
+                        else -> "This order was rejected by the admin."
                     }
-                    OutlinedButton(
-                        onClick = { onReject?.invoke() },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = null, tint = Color(0xFFB3261E))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reject", color = Color(0xFFB3261E), fontWeight = FontWeight.Bold)
-                    }
-                }
-                Text(
-                    text = "Payment is held by RAJYAZ until you accept this order.",
-                    fontSize = 12.sp,
-                    color = Color(0xFF6B7280)
-                )
-            }
-            if (!isAdmin) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = when (order.status) {
+                } else {
+                    when (order.status) {
                         "PENDING" -> "Your payment is held by RAJYAZ. The admin is reviewing your order."
                         "ACCEPTED" -> "Your order has been accepted! The seller will contact you soon."
                         else -> "Your order was rejected. Please contact support for a refund."
-                    },
-                    fontSize = 12.sp,
-                    color = Color(0xFF6B7280)
-                )
-            }
+                    }
+                },
+                fontSize = 12.sp,
+                color = Color(0xFF6B7280)
+            )
         }
     }
 }
@@ -157,10 +126,16 @@ fun OrderCard(order: Order, isAdmin: Boolean, onAccept: (() -> Unit)? = null, on
 fun OrdersScreen(viewModel: AppViewModel, onBack: () -> Unit) {
     val user by viewModel.user.collectAsState()
     val orders by viewModel.orders.collectAsState()
-    val isAdmin = viewModel.isAdmin
-    var tab by remember { mutableStateOf(0) }
+    val isSeller = viewModel.isSeller
 
-    val myOrders = orders.filter { it.buyerId == user?.id }
+    // Buyers see only their own orders; sellers see only orders for their
+    // own services. The admin never uses this screen — approvals live only
+    // in the Admin Panel.
+    val list = if (isSeller) {
+        orders.filter { it.sellerId == user?.id }
+    } else {
+        orders.filter { it.buyerId == user?.id }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(RajyazIvory)) {
         Row(
@@ -173,17 +148,12 @@ fun OrdersScreen(viewModel: AppViewModel, onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = RajyazWhite)
             }
-            Text(text = "Orders", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+            Text(
+                text = if (isSeller) "Orders for My Services" else "My Orders",
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, color = RajyazWhite
+            )
         }
 
-        if (isAdmin) {
-            TabRow(selectedTabIndex = tab, containerColor = RajyazWhite) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("My Orders") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Admin Orders") })
-            }
-        }
-
-        val list = if (isAdmin && tab == 1) orders else myOrders
         if (list.isEmpty()) {
             Column(
                 modifier = Modifier
@@ -193,11 +163,11 @@ fun OrdersScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = if (isAdmin && tab == 1) "No orders yet." else "You have no orders yet.",
+                    text = if (isSeller) "No orders for your services yet." else "You have no orders yet.",
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazNavy
                 )
                 Text(
-                    text = if (isAdmin && tab == 1) "New orders from buyers will appear here for your approval."
+                    text = if (isSeller) "Orders from buyers for your services will appear here."
                     else "Orders you place will appear here with their status.",
                     fontSize = 13.sp, color = Color(0xFF6B7280),
                     modifier = Modifier.padding(top = 8.dp)
@@ -210,12 +180,7 @@ fun OrdersScreen(viewModel: AppViewModel, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(list) { order ->
-                    OrderCard(
-                        order = order,
-                        isAdmin = isAdmin && tab == 1,
-                        onAccept = { viewModel.updateOrderStatus(order.id, "ACCEPTED") },
-                        onReject = { viewModel.updateOrderStatus(order.id, "REJECTED") }
-                    )
+                    OrderCard(order = order, isSellerView = isSeller)
                 }
             }
         }

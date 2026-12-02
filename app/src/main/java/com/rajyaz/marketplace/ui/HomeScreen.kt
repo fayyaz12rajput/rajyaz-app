@@ -22,22 +22,22 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ShoppingBasket
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.Toys
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
@@ -69,8 +69,7 @@ import coil.compose.AsyncImage
 import com.rajyaz.marketplace.AppViewModel
 import com.rajyaz.marketplace.R
 import com.rajyaz.marketplace.data.DemoData
-import com.rajyaz.marketplace.data.Product
-import com.rajyaz.marketplace.data.ServiceItem
+import com.rajyaz.marketplace.data.Service
 import com.rajyaz.marketplace.ui.theme.RajyazGold
 import com.rajyaz.marketplace.ui.theme.RajyazIvory
 import com.rajyaz.marketplace.ui.theme.RajyazNavy
@@ -78,15 +77,16 @@ import com.rajyaz.marketplace.ui.theme.RajyazWhite
 import kotlinx.coroutines.delay
 
 fun categoryIcon(key: String): ImageVector = when (key) {
-    "fashion" -> Icons.Filled.Checkroom
-    "jewellery" -> Icons.Filled.Diamond
-    "electronics" -> Icons.Filled.Devices
     "beauty" -> Icons.Filled.Face
     "home" -> Icons.Filled.Home
-    "sports" -> Icons.Filled.SportsSoccer
-    "toys" -> Icons.Filled.Toys
-    "books" -> Icons.Filled.MenuBook
-    "groceries" -> Icons.Filled.ShoppingBasket
+    "digital" -> Icons.Filled.Devices
+    "design" -> Icons.Filled.Brush
+    "repair" -> Icons.Filled.Build
+    "education" -> Icons.Filled.MenuBook
+    "health" -> Icons.Filled.FitnessCenter
+    "photo" -> Icons.Filled.PhotoCamera
+    "events" -> Icons.Filled.Event
+    "transport" -> Icons.Filled.LocalShipping
     else -> Icons.Filled.Build
 }
 
@@ -94,20 +94,23 @@ fun categoryIcon(key: String): ImageVector = when (key) {
 @Composable
 fun HomeScreen(
     viewModel: AppViewModel,
-    onProductClick: (String) -> Unit,
+    onServiceClick: (String) -> Unit,
     onCartClick: () -> Unit,
     onSellClick: () -> Unit,
     onOrdersClick: () -> Unit,
     onCategoryClick: (String) -> Unit,
+    onAdminClick: () -> Unit,
     onLogout: () -> Unit
 ) {
     val user by viewModel.user.collectAsState()
     val cart by viewModel.cart.collectAsState()
+    val isAdmin = viewModel.isAdmin
+    val isSeller = viewModel.isSeller
     var query by remember { mutableStateOf("") }
-    val allProducts = viewModel.allProducts()
-    val trending = allProducts.filter { it.isTrending }
-    val bestSellers = allProducts.filter { it.isBestSeller }
-    val postings = allProducts
+    val allServices = viewModel.allServices()
+    val trending = allServices.filter { it.isTrending }
+    val bestSellers = allServices.filter { it.isBestSeller }
+    val postings = allServices
     val topSellers = DemoData.sellers.filter { it.isTopSeller }
 
     val pagerState = rememberPagerState(pageCount = { trending.size.coerceAtLeast(1) })
@@ -130,7 +133,7 @@ fun HomeScreen(
         }
     }
 
-    val shownProducts = if (query.isBlank()) postings
+    val shownServices = if (query.isBlank()) postings
     else postings.filter { it.title.contains(query, ignoreCase = true) }
 
     LazyColumn(
@@ -164,17 +167,25 @@ fun HomeScreen(
                             fontSize = 12.sp, color = Color(0xFFD1D5DB)
                         )
                     }
-                    BadgedBox(
-                        badge = {
-                            if (cart.isNotEmpty()) Badge { Text(text = cart.sumOf { it.quantity }.toString()) }
+                    // The Admin Panel button exists ONLY for the admin email.
+                    // Every other account sees no admin UI at all.
+                    if (isAdmin) {
+                        IconButton(onClick = onAdminClick) {
+                            Icon(Icons.Filled.AdminPanelSettings, contentDescription = "Admin Panel", tint = RajyazGold)
                         }
-                    ) {
-                        IconButton(onClick = onCartClick) {
-                            Icon(Icons.Filled.ShoppingCart, contentDescription = "Cart", tint = RajyazWhite)
+                    } else {
+                        BadgedBox(
+                            badge = {
+                                if (cart.isNotEmpty()) Badge { Text(text = cart.sumOf { it.quantity }.toString()) }
+                            }
+                        ) {
+                            IconButton(onClick = onCartClick) {
+                                Icon(Icons.Filled.ShoppingCart, contentDescription = "Cart", tint = RajyazWhite)
+                            }
                         }
-                    }
-                    IconButton(onClick = onOrdersClick) {
-                        Icon(Icons.Filled.Receipt, contentDescription = "My Orders", tint = RajyazWhite)
+                        IconButton(onClick = onOrdersClick) {
+                            Icon(Icons.Filled.Receipt, contentDescription = "My Orders", tint = RajyazWhite)
+                        }
                     }
                     IconButton(onClick = onLogout) {
                         Icon(Icons.Filled.Logout, contentDescription = "Log out", tint = RajyazWhite)
@@ -184,7 +195,7 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search products, services, brands...") },
+                    placeholder = { Text("Search services...") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -199,17 +210,17 @@ fun HomeScreen(
             }
         }
 
-        // Trending top products
+        // Trending top services
         if (trending.isNotEmpty() && query.isBlank()) {
-            item { SectionTitle("Trending Top Products") }
+            item { SectionTitle("Trending Top Services") }
             item {
                 HorizontalPager(
                     state = pagerState,
                     contentPadding = PaddingValues(horizontal = 32.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) { page ->
-                    val product = trending[page]
-                    TrendingHeroCard(product = product, onClick = { onProductClick(product.id) })
+                    val service = trending[page]
+                    TrendingHeroCard(service = service, onClick = { onServiceClick(service.id) })
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -230,7 +241,7 @@ fun HomeScreen(
 
         // Categories
         if (query.isBlank()) {
-            item { SectionTitle("Shop by Category") }
+            item { SectionTitle("Browse Service Categories") }
             item {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -270,19 +281,19 @@ fun HomeScreen(
                 }
             }
 
-            // Best sellers carousel
+            // Best-selling services carousel
             if (bestSellers.isNotEmpty()) {
-                item { SectionTitle("Best Sellers", "View all") { } }
+                item { SectionTitle("Best-Selling Services", "View all") { } }
                 item {
                     HorizontalPager(
                         state = bestPagerState,
                         contentPadding = PaddingValues(horizontal = 48.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) { page ->
-                        val product = bestSellers[page]
-                        ProductCard(
-                            product = product,
-                            onClick = { onProductClick(product.id) },
+                        val service = bestSellers[page]
+                        ServiceCard(
+                            service = service,
+                            onClick = { onServiceClick(service.id) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 4.dp)
@@ -292,9 +303,9 @@ fun HomeScreen(
             }
         }
 
-        // Trending postings
-        item { SectionTitle(if (query.isBlank()) "Trending Postings" else "Search Results") }
-        val rows = shownProducts.chunked(2)
+        // Trending service postings
+        item { SectionTitle(if (query.isBlank()) "Trending Service Postings" else "Search Results") }
+        val rows = shownServices.chunked(2)
         items(rows) { row ->
             Row(
                 modifier = Modifier
@@ -302,10 +313,10 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                row.forEach { product ->
-                    ProductCard(
-                        product = product,
-                        onClick = { onProductClick(product.id) },
+                row.forEach { service ->
+                    ServiceCard(
+                        service = service,
+                        onClick = { onServiceClick(service.id) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -313,20 +324,7 @@ fun HomeScreen(
             }
         }
 
-        // Trending services
         if (query.isBlank()) {
-            item { SectionTitle("Trending Services") }
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(DemoData.services) { service ->
-                        ServiceCard(service = service, onClick = { })
-                    }
-                }
-            }
-
             // Top sellers
             item { SectionTitle("Top Trending Sellers") }
             item {
@@ -364,28 +362,43 @@ fun HomeScreen(
                                 Text(text = seller.shopName, fontSize = 11.sp, color = Color(0xFF6B7280))
                                 Spacer(modifier = Modifier.height(4.dp))
                                 RatingStars(rating = seller.rating, starSize = 12)
-                                Text(text = "${seller.sales} sales", fontSize = 11.sp, color = Color(0xFF6B7280))
+                                Text(text = "${seller.sales} bookings", fontSize = 11.sp, color = Color(0xFF6B7280))
                             }
                         }
                     }
                 }
             }
 
-            // Sell button + footer
+            // Sell button (sellers only) / Admin Panel button (admin only) + footer
             item {
                 Spacer(modifier = Modifier.height(16.dp))
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    androidx.compose.material3.Button(
-                        onClick = onSellClick,
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RajyazGold),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                    ) {
-                        Icon(Icons.Filled.Storefront, contentDescription = null, tint = RajyazWhite)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Sell on RAJYAZ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+                    if (isAdmin) {
+                        androidx.compose.material3.Button(
+                            onClick = onAdminClick,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RajyazNavy),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                        ) {
+                            Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = RajyazGold)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Open Admin Panel", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+                        }
+                    } else if (isSeller) {
+                        androidx.compose.material3.Button(
+                            onClick = onSellClick,
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = RajyazGold),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                        ) {
+                            Icon(Icons.Filled.Storefront, contentDescription = null, tint = RajyazWhite)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Offer a Service on RAJYAZ", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(20.dp))
@@ -396,7 +409,7 @@ fun HomeScreen(
 }
 
 @Composable
-fun TrendingHeroCard(product: Product, onClick: () -> Unit) {
+fun TrendingHeroCard(service: Service, onClick: () -> Unit) {
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = RajyazWhite),
@@ -407,8 +420,8 @@ fun TrendingHeroCard(product: Product, onClick: () -> Unit) {
     ) {
         Box {
             AsyncImage(
-                model = product.imageUrls.firstOrNull(),
-                contentDescription = product.title,
+                model = service.imageUrls.firstOrNull(),
+                contentDescription = service.title,
                 placeholder = painterResource(id = R.drawable.ic_rajyaz_bag),
                 error = painterResource(id = R.drawable.ic_rajyaz_bag),
                 contentScale = ContentScale.Crop,
@@ -416,50 +429,19 @@ fun TrendingHeroCard(product: Product, onClick: () -> Unit) {
                     .fillMaxWidth()
                     .height(190.dp)
             )
-            if (product.isDemo) {
+            if (service.isDemo) {
                 Box(modifier = Modifier.padding(10.dp)) { DemoBadge() }
             }
         }
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(text = product.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
+            Text(text = service.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = formatPrice(product.price), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazGold)
+                Text(text = formatPrice(service.price), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazGold)
                 Spacer(modifier = Modifier.width(8.dp))
-                RatingStars(rating = product.rating)
+                RatingStars(rating = service.rating)
             }
-            Text(text = "${product.sales} sold", fontSize = 12.sp, color = Color(0xFF6B7280))
-        }
-    }
-}
-
-@Composable
-fun ServiceCard(service: ServiceItem, onClick: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = RajyazWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        modifier = Modifier
-            .width(220.dp)
-            .clickable { onClick() }
-    ) {
-        Column {
-            AsyncImage(
-                model = service.imageUrl,
-                contentDescription = service.title,
-                placeholder = painterResource(id = R.drawable.ic_rajyaz_bag),
-                error = painterResource(id = R.drawable.ic_rajyaz_bag),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(110.dp)
-            )
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text(text = service.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
-                Text(text = "Starting from ${formatPrice(service.price)}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = RajyazGold)
-                Spacer(modifier = Modifier.height(4.dp))
-                RatingStars(rating = service.rating, starSize = 12)
-            }
+            Text(text = "${service.sales} booked", fontSize = 12.sp, color = Color(0xFF6B7280))
         }
     }
 }

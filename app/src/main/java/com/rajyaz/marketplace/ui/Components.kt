@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.rajyaz.marketplace.R
-import com.rajyaz.marketplace.data.Product
+import com.rajyaz.marketplace.data.Service
 import com.rajyaz.marketplace.ui.theme.RajyazCharcoal
 import com.rajyaz.marketplace.ui.theme.RajyazGold
 import com.rajyaz.marketplace.ui.theme.RajyazNavy
@@ -76,7 +76,7 @@ fun DemoBadge() {
 }
 
 @Composable
-fun ProductCard(product: Product, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ServiceCard(service: Service, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier
             .clickable { onClick() },
@@ -87,8 +87,8 @@ fun ProductCard(product: Product, onClick: () -> Unit, modifier: Modifier = Modi
         Column {
             Box {
                 AsyncImage(
-                    model = product.imageUrls.firstOrNull(),
-                    contentDescription = product.title,
+                    model = service.imageUrls.firstOrNull(),
+                    contentDescription = service.title,
                     placeholder = painterResource(id = R.drawable.ic_rajyaz_bag),
                     error = painterResource(id = R.drawable.ic_rajyaz_bag),
                     contentScale = ContentScale.Crop,
@@ -97,13 +97,24 @@ fun ProductCard(product: Product, onClick: () -> Unit, modifier: Modifier = Modi
                         .height(120.dp)
                         .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 )
-                if (product.isDemo) {
+                if (service.isDemo) {
                     Box(modifier = Modifier.padding(6.dp)) { DemoBadge() }
+                }
+                if (service.isSubscription) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .background(RajyazNavy, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(text = "Subscription", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+                    }
                 }
             }
             Column(modifier = Modifier.padding(10.dp)) {
                 Text(
-                    text = product.title,
+                    text = service.title,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = RajyazNavy,
@@ -114,25 +125,32 @@ fun ProductCard(product: Product, onClick: () -> Unit, modifier: Modifier = Modi
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = formatPrice(product.price),
+                        text = formatPrice(service.price),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = RajyazGold
                     )
-                    if (product.oldPrice != null) {
+                    if (service.oldPrice != null) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = formatPrice(product.oldPrice),
+                            text = formatPrice(service.oldPrice),
                             fontSize = 11.sp,
                             color = Color(0xFF9CA3AF),
                             textDecoration = TextDecoration.LineThrough
                         )
                     }
                 }
+                if (service.isSubscription && service.subscriptionPeriod.isNotBlank()) {
+                    Text(
+                        text = "per ${service.subscriptionPeriod.lowercase()}",
+                        fontSize = 11.sp,
+                        color = Color(0xFF6B7280)
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
-                RatingStars(rating = product.rating, starSize = 12)
+                RatingStars(rating = service.rating, starSize = 12)
                 Text(
-                    text = "${product.sales} sold",
+                    text = "${service.sales} booked",
                     fontSize = 11.sp,
                     color = Color(0xFF6B7280)
                 )
@@ -181,7 +199,7 @@ fun RajyazFooter() {
         Spacer(modifier = Modifier.height(8.dp))
         Text(text = "RAJYAZ", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = RajyazGold)
         Text(
-            text = "Your Trusted Online Marketplace",
+            text = "Your Trusted Services Marketplace",
             fontSize = 13.sp,
             color = Color(0xFFD1D5DB)
         )

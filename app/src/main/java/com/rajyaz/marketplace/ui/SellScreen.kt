@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -30,6 +31,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -56,7 +59,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.rajyaz.marketplace.AppViewModel
 import com.rajyaz.marketplace.data.DemoData
-import com.rajyaz.marketplace.data.Product
+import com.rajyaz.marketplace.data.Service
 import com.rajyaz.marketplace.ui.theme.RajyazGold
 import com.rajyaz.marketplace.ui.theme.RajyazIvory
 import com.rajyaz.marketplace.ui.theme.RajyazNavy
@@ -66,11 +69,50 @@ import java.util.UUID
 @Composable
 fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit) {
     val user by viewModel.user.collectAsState()
+
+    // Only registered sellers can offer services.
+    if (!viewModel.isSeller) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(RajyazIvory),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(RajyazNavy)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = RajyazWhite)
+                }
+                Text(text = "Offer a Service", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+            }
+            Spacer(modifier = Modifier.height(48.dp))
+            Text(
+                text = "Only sellers can offer services.",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = RajyazNavy,
+                modifier = Modifier.padding(horizontal = 32.dp)
+            )
+            Text(
+                text = "You signed up as a buyer. To offer services, sign up with a seller account and attach your EasyPaisa or JazzCash wallet.",
+                fontSize = 14.sp,
+                color = Color(0xFF6B7280),
+                modifier = Modifier.padding(32.dp)
+            )
+        }
+        return
+    }
+
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
     var categoryKey by remember { mutableStateOf<String?>(null) }
     var categoryExpanded by remember { mutableStateOf(false) }
+    var isSubscription by remember { mutableStateOf(false) }
+    var subscriptionPeriod by remember { mutableStateOf("Monthly") }
     var imageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -99,7 +141,7 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
             IconButton(onClick = onBack) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = RajyazWhite)
             }
-            Text(text = "Sell on RAJYAZ", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+            Text(text = "Offer a Service", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
         }
 
         Column(
@@ -109,12 +151,37 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(text = "List a Product or Service", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
-            Text(text = "Add up to 5 photos and 1 video of your product.", fontSize = 13.sp, color = Color(0xFF6B7280))
+            Text(text = "List a Service", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
+            Text(text = "Add up to 5 photos and 1 video of your service.", fontSize = 13.sp, color = Color(0xFF6B7280))
+
+            // The seller's own receiving wallet (attached at sign up).
+            if (user?.walletNumber?.isNotBlank() == true) {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = RajyazWhite),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = RajyazGold, modifier = Modifier.size(22.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(text = "Your Payment Wallet", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = RajyazNavy)
+                            Text(
+                                text = "${user!!.walletMethod} • ${user!!.walletNumber}",
+                                fontSize = 13.sp, color = Color(0xFF6B7280)
+                            )
+                            Text(
+                                text = "RAJYAZ will send your earnings here after the admin approves an order.",
+                                fontSize = 12.sp, color = Color(0xFF6B7280)
+                            )
+                        }
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = title, onValueChange = { title = it },
-                label = { Text("Product Title") },
+                label = { Text("Service Title") },
                 singleLine = true, colors = fieldColors,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -133,6 +200,27 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
                 colors = fieldColors,
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Subscription service
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = isSubscription,
+                    onCheckedChange = { isSubscription = it },
+                    colors = CheckboxDefaults.colors(checkedColor = RajyazGold)
+                )
+                Column {
+                    Text(text = "This is a subscription service", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RajyazNavy)
+                    Text(text = "For example, a monthly package buyers subscribe to.", fontSize = 12.sp, color = Color(0xFF6B7280))
+                }
+            }
+            if (isSubscription) {
+                OutlinedTextField(
+                    value = subscriptionPeriod, onValueChange = { subscriptionPeriod = it },
+                    label = { Text("Subscription Period (e.g. Monthly)") },
+                    singleLine = true, colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             // Category picker (mandatory)
             Column {
@@ -168,7 +256,7 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
                 items(imageUris) { uri ->
                     AsyncImage(
                         model = uri,
-                        contentDescription = "Product photo",
+                        contentDescription = "Service photo",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(96.dp)
@@ -216,11 +304,12 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
                 onClick = {
                     val price = priceText.toDoubleOrNull()
                     when {
-                        title.isBlank() -> error = "Please enter a product title."
+                        title.isBlank() -> error = "Please enter a service title."
                         price == null || price <= 0 -> error = "Please enter a valid price."
-                        categoryKey == null -> error = "Please select a category for your product."
+                        categoryKey == null -> error = "Please select a category for your service."
+                        isSubscription && subscriptionPeriod.isBlank() -> error = "Please enter the subscription period."
                         else -> {
-                            val product = Product(
+                            val service = Service(
                                 id = UUID.randomUUID().toString(),
                                 title = title.trim(),
                                 price = price,
@@ -231,9 +320,11 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
                                 sellerId = user?.id ?: "me",
                                 rating = 5.0f,
                                 sales = 0,
+                                isSubscription = isSubscription,
+                                subscriptionPeriod = if (isSubscription) subscriptionPeriod.trim() else "",
                                 isDemo = false
                             )
-                            viewModel.addListing(product)
+                            viewModel.addListing(service)
                             onListed()
                         }
                     }
@@ -242,7 +333,7 @@ fun SellScreen(viewModel: AppViewModel, onBack: () -> Unit, onListed: () -> Unit
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
-                Text("List My Product", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
+                Text("Publish My Service", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
             }
             Spacer(modifier = Modifier.height(8.dp))
         }

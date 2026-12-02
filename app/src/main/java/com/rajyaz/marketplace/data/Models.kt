@@ -8,7 +8,13 @@ data class UserProfile(
     val name: String = "",
     val email: String = "",
     val phone: String = "",
-    val whatsapp: String = ""
+    val whatsapp: String = "",
+    // Role chosen at sign up: "BUYER" or "SELLER". Admin is never a sign-up
+    // role — it is derived only from the signed-in email (see ADMIN_EMAIL).
+    val role: String = "BUYER",
+    // Seller's own receiving wallet, attached at sign up (EasyPaisa / JazzCash).
+    val walletMethod: String = "",
+    val walletNumber: String = ""
 )
 
 @Serializable
@@ -26,7 +32,12 @@ data class Seller(
     val rating: Float,
     val sales: Int,
     val avatarUrl: String = "",
-    val isTopSeller: Boolean = false
+    val isTopSeller: Boolean = false,
+    // Seller's own receiving wallet (EasyPaisa / JazzCash), shown on the
+    // seller's profile and service pages. Buyers never pay to this wallet
+    // at checkout — they pay to the platform Raast ID below.
+    val walletMethod: String = "",
+    val walletNumber: String = ""
 )
 
 @Serializable
@@ -38,8 +49,11 @@ data class Review(
     val date: String
 )
 
+// A service listed on RAJYAZ. RAJYAZ is a services-only marketplace:
+// there are no product listings. A service can be a one-time service or a
+// subscription service (isSubscription = true, e.g. a monthly package).
 @Serializable
-data class Product(
+data class Service(
     val id: String,
     val title: String,
     val price: Double,
@@ -53,20 +67,9 @@ data class Product(
     val sales: Int = 0,
     val isTrending: Boolean = false,
     val isBestSeller: Boolean = false,
-    val isService: Boolean = false,
+    val isSubscription: Boolean = false,
+    val subscriptionPeriod: String = "",
     val isDemo: Boolean = true
-)
-
-@Serializable
-data class ServiceItem(
-    val id: String,
-    val title: String,
-    val price: Double,
-    val description: String,
-    val categoryKey: String,
-    val imageUrl: String,
-    val sellerId: String,
-    val rating: Float = 0f
 )
 
 enum class OrderStatus { PENDING, ACCEPTED, REJECTED, DELIVERED }
@@ -74,9 +77,9 @@ enum class OrderStatus { PENDING, ACCEPTED, REJECTED, DELIVERED }
 @Serializable
 data class Order(
     val id: String,
-    val productId: String,
-    val productTitle: String,
-    val productImage: String,
+    val serviceId: String,
+    val serviceTitle: String,
+    val serviceImage: String,
     val price: Double,
     val quantity: Int = 1,
     val buyerId: String,
@@ -94,7 +97,7 @@ data class Order(
 
 @Serializable
 data class CartItem(
-    val productId: String,
+    val serviceId: String,
     val title: String,
     val price: Double,
     val imageUrl: String,
@@ -116,14 +119,31 @@ data class ChatMessage(
 @Serializable
 data class ChatThread(
     val id: String,
-    val productId: String,
-    val productTitle: String,
+    val serviceId: String,
+    val serviceTitle: String,
     val otherPartyId: String,
     val otherPartyName: String,
     val messages: List<ChatMessage> = emptyList()
 )
 
+// ---------------------------------------------------------------------------
+// Platform rules — single source of truth for admin access and payments.
+// ---------------------------------------------------------------------------
+
+// The one and only admin of RAJYAZ: Muhammad Fayyaz. Admin access is granted
+// only when the Supabase Auth email of the signed-in user matches this email
+// exactly. No other account, role or email can ever be an admin.
 const val ADMIN_EMAIL = "mfayyazrajput1@gmail.com"
+
+fun isAdminEmail(email: String?): Boolean =
+    email?.trim()?.equals(ADMIN_EMAIL, ignoreCase = true) == true
+
+// Every buyer payment goes to the platform's Raast ID first and is held by
+// RAJYAZ until the admin approves the order in the Admin Panel. Money must
+// never go directly to the seller at checkout.
+const val RAAST_ID_NUMBER = "03198698102"
+const val RAAST_ID_NAME = "Muhammad Fayyaz"
+
 const val SUPABASE_URL = "https://ptqabjgwahcomvvbftdk.supabase.co"
 // The Supabase anon key is a public client key by design (safe to ship in the app).
 const val SUPABASE_ANON_KEY =

@@ -70,11 +70,11 @@ class LocalStore(private val context: Context) {
         return try { json.decodeFromString(raw) } catch (e: Exception) { emptyList() }
     }
 
-    suspend fun saveListings(listings: List<Product>) {
+    suspend fun saveListings(listings: List<Service>) {
         context.dataStore.edit { it[keyListings] = json.encodeToString(listings) }
     }
 
-    suspend fun loadListings(): List<Product> {
+    suspend fun loadListings(): List<Service> {
         val raw = context.dataStore.data.map { it[keyListings] }.first() ?: return emptyList()
         return try { json.decodeFromString(raw) } catch (e: Exception) { emptyList() }
     }

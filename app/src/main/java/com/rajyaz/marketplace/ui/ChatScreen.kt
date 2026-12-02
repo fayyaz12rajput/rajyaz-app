@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.rajyaz.marketplace.AppViewModel
 import com.rajyaz.marketplace.data.ChatMessage
 import com.rajyaz.marketplace.data.ChatThread
-import com.rajyaz.marketplace.data.Product
+import com.rajyaz.marketplace.data.Service
 import com.rajyaz.marketplace.ui.theme.RajyazGold
 import com.rajyaz.marketplace.ui.theme.RajyazIvory
 import com.rajyaz.marketplace.ui.theme.RajyazNavy
@@ -60,7 +60,7 @@ import java.util.UUID
 
 @Composable
 fun ChatScreen(
-    product: Product,
+    service: Service,
     thread: ChatThread,
     viewModel: AppViewModel,
     onBack: () -> Unit
@@ -123,7 +123,7 @@ fun ChatScreen(
             title = { Text("Make a Price Offer", fontWeight = FontWeight.Bold) },
             text = {
                 Column {
-                    Text("Enter the price you would like to pay for \"${product.title}\". The seller can accept or make a counter offer.")
+                    Text("Enter the price you would like to pay for \"${service.title}\". The seller can accept or make a counter offer.")
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedTextField(
                         value = offerPrice,
@@ -140,7 +140,7 @@ fun ChatScreen(
                     onClick = {
                         val price = offerPrice.toDoubleOrNull()
                         if (price != null && price > 0) {
-                            sendText("I would like to buy this for Rs ${price.toInt()}.", isOffer = true, price = price)
+                            sendText("I would like to book this service for Rs ${price.toInt()}.", isOffer = true, price = price)
                             offerPrice = ""
                             showOfferDialog = false
                         }
@@ -168,7 +168,7 @@ fun ChatScreen(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = currentThread.otherPartyName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = RajyazWhite)
-                Text(text = product.title, fontSize = 12.sp, color = Color(0xFFD1D5DB))
+                Text(text = service.title, fontSize = 12.sp, color = Color(0xFFD1D5DB))
             }
         }
 

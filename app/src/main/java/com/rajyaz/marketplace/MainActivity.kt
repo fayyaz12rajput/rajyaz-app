@@ -13,13 +13,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.rajyaz.marketplace.ui.AdminPanelScreen
 import com.rajyaz.marketplace.ui.AuthScreen
 import com.rajyaz.marketplace.ui.CartScreen
 import com.rajyaz.marketplace.ui.CategoryScreen
 import com.rajyaz.marketplace.ui.ChatScreen
 import com.rajyaz.marketplace.ui.HomeScreen
 import com.rajyaz.marketplace.ui.OrdersScreen
-import com.rajyaz.marketplace.ui.ProductDetailScreen
+import com.rajyaz.marketplace.ui.ServiceDetailScreen
 import com.rajyaz.marketplace.ui.SellScreen
 import com.rajyaz.marketplace.ui.theme.RajyazTheme
 
@@ -59,11 +60,12 @@ class MainActivity : ComponentActivity() {
                     composable("home") {
                         HomeScreen(
                             viewModel = viewModel,
-                            onProductClick = { id -> navController.navigate("detail/$id") },
+                            onServiceClick = { id -> navController.navigate("detail/$id") },
                             onCartClick = { navController.navigate("cart") },
                             onSellClick = { navController.navigate("sell") },
                             onOrdersClick = { navController.navigate("orders") },
                             onCategoryClick = { key -> navController.navigate("category/$key") },
+                            onAdminClick = { navController.navigate("admin") },
                             onLogout = {
                                 viewModel.setUser(null)
                                 navController.navigate("auth") {
@@ -73,19 +75,19 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(
-                        "detail/{productId}",
-                        arguments = listOf(navArgument("productId") { type = NavType.StringType })
+                        "detail/{serviceId}",
+                        arguments = listOf(navArgument("serviceId") { type = NavType.StringType })
                     ) { backStackEntry ->
-                        val productId = backStackEntry.arguments?.getString("productId") ?: ""
-                        val product = viewModel.productById(productId)
-                        if (product != null) {
-                            ProductDetailScreen(
-                                product = product,
+                        val serviceId = backStackEntry.arguments?.getString("serviceId") ?: ""
+                        val service = viewModel.serviceById(serviceId)
+                        if (service != null) {
+                            ServiceDetailScreen(
+                                service = service,
                                 viewModel = viewModel,
                                 onBack = { navController.popBackStack() },
-                                onChat = { navController.navigate("chat/${product.id}") },
+                                onChat = { navController.navigate("chat/${service.id}") },
                                 onBuyNow = {
-                                    viewModel.addToCart(product)
+                                    viewModel.addToCart(service)
                                     navController.navigate("cart")
                                 },
                                 onAddedToCart = {
@@ -95,16 +97,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable(
-                        "chat/{productId}",
-                        arguments = listOf(navArgument("productId") { type = NavType.StringType })
+                        "chat/{serviceId}",
+                        arguments = listOf(navArgument("serviceId") { type = NavType.StringType })
                     ) { backStackEntry ->
-                        val productId = backStackEntry.arguments?.getString("productId") ?: ""
-                        val product = viewModel.productById(productId)
+                        val serviceId = backStackEntry.arguments?.getString("serviceId") ?: ""
+                        val service = viewModel.serviceById(serviceId)
                         val me = user
-                        if (product != null && me != null) {
-                            val thread = viewModel.getOrCreateThread(product, me)
+                        if (service != null && me != null) {
+                            val thread = viewModel.getOrCreateThread(service, me)
                             ChatScreen(
-                                product = product,
+                                service = service,
                                 thread = thread,
                                 viewModel = viewModel,
                                 onBack = { navController.popBackStack() }
@@ -116,7 +118,7 @@ class MainActivity : ComponentActivity() {
                             viewModel = viewModel,
                             onBack = { navController.popBackStack() },
                             onListed = {
-                                Toast.makeText(this@MainActivity, "Your product is now listed!", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@MainActivity, "Your service is now published!", Toast.LENGTH_SHORT).show()
                                 navController.popBackStack()
                             }
                         )
@@ -139,6 +141,15 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() }
                         )
                     }
+                    // Admin Panel: the route exists, but the screen itself
+                    // refuses access unless the signed-in email is the admin
+                    // email. No admin UI is reachable from anywhere else.
+                    composable("admin") {
+                        AdminPanelScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
                     composable(
                         "category/{key}",
                         arguments = listOf(navArgument("key") { type = NavType.StringType })
@@ -148,7 +159,7 @@ class MainActivity : ComponentActivity() {
                             categoryKey = key,
                             viewModel = viewModel,
                             onBack = { navController.popBackStack() },
-                            onProductClick = { id -> navController.navigate("detail/$id") }
+                            onServiceClick = { id -> navController.navigate("detail/$id") }
                         )
                     }
                 }
