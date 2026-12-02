@@ -88,9 +88,10 @@ fun ProductDetailScreen(
     onAddedToCart: () -> Unit
 ) {
     val currentUser by viewModel.user.collectAsState()
-    val seller = if (product.sellerId == currentUser?.id) {
+    val user = currentUser
+    val seller = if (product.sellerId == user?.id) {
         com.rajyaz.marketplace.data.Seller(
-            product.sellerId, currentUser.name.ifBlank { "You" }, "My Shop", 5.0f, 0
+            product.sellerId, user.name.ifBlank { "You" }, "My Shop", 5.0f, 0
         )
     } else {
         DemoData.sellerById(product.sellerId)
